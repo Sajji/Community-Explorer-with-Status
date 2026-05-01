@@ -1,9 +1,3 @@
-# xdash
-
-Each widget/page is in its own folder. Drop the folder into your Collibra environment — no separate authentication is needed, as the Collibra server handles it.
-
----
-
 ## Community Explorer (`communityExplorer-offline.html`)
 
 A self-contained HTML dashboard for browsing Collibra communities and visualizing asset distribution by status using interactive bar and pie charts.
