@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Community Explorer</title>
+  <style>
+    *, *::before, *::after { margin: 0; box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #eef0f6;
+      color: #1a1a2e;
+    }
+
+    .app {
+      display: flex;
+      height: 100vh;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    /* ─── Left Panel ─── */
+    .left-panel {
+      width: 320px;
+      min-width: 240px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07), 0 6px 16px rgba(0,0,0,.04);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 16px 16px 10px;
+      border-bottom: 1px solid #f0f0f4;
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1a1a2e;
+      letter-spacing: -.01em;
+    }
+
+    .panel-meta {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 3px;
+    }
+
+    .search-bar {
+      position: relative;
+      padding: 10px 12px;
+      border-bottom: 1px solid #f0f0f4;
+      flex-shrink: 0;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 13px;
+      height: 13px;
+      color: #9ca3af;
+      pointer-events: none;
+    }
+
+    .search-bar input {
+      width: 100%;
+      padding: 7px 10px 7px 30px;
+      border: 1px solid #e8e8ee;
+      border-radius: 8px;
+      font-size: 12px;
+      outline: none;
+      background: #fafafa;
+      color: #1a1a2e;
+      transition: border-color .18s, background .18s;
+    }
+
+    .search-bar input:focus {
+      border-color: #4a6cf7;
+      background: #fff;
+    }
+
+    .tree {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+    }
+
+    .tree::-webkit-scrollbar { width: 4px; }
+    .tree::-webkit-scrollbar-thumb { background: #e0e0e8; border-radius: 4px; }
+
+    /* ─── Tree nodes ─── */
+    .node { user-select: none; }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background .12s;
+      border-left: 3px solid transparent;
+    }
+
+    .row:hover { background: #f5f5f8; }
+
+    .node.selected > .row {
+      background: #eef0fd;
+      border-left-color: #4a6cf7;
+    }
+
+    .chevron {
+      width: 14px;
+      font-size: 9px;
+      color: #c0c0cc;
+      text-align: center;
+      flex-shrink: 0;
+      transition: transform .2s;
+    }
+
+    .node.open > .row > .chevron { transform: rotate(90deg); }
+
+    .icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      font-size: 9px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #fff;
+      background: linear-gradient(135deg, #4a6cf7, #6c5ce7);
+    }
+
+    .label {
+      font-size: 12px;
+      color: #1a1a2e;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .node.selected > .row .label { color: #3558e8; font-weight: 500; }
+
+    .count-badge {
+      font-size: 10px;
+      color: #9ca3af;
+      background: #f3f4f6;
+      padding: 1px 7px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      min-width: 26px;
+      text-align: center;
+      transition: background .15s, color .15s;
+    }
+
+    .node.selected > .row .count-badge {
+      background: #dce0fc;
+      color: #4a6cf7;
+    }
+
+    .open-row-btn {
+      opacity: 0;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #9ca3af;
+      font-size: 12px;
+      padding: 2px 4px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      line-height: 1;
+      transition: opacity .15s, background .15s, color .15s;
+    }
+
+    .row:hover .open-row-btn { opacity: 1; }
+    .open-row-btn:hover { background: #dce0fc; color: #4a6cf7; }
+
+    .children {
+      padding-left: 18px;
+      display: none;
+    }
+
+    .node.open > .children { display: block; }
+
+    .tree-msg {
+      padding: 32px 16px;
+      text-align: center;
+      font-size: 12px;
+      color: #9ca3af;
+    }
+
+    /* ─── Right Panel ─── */
+    .right-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07), 0 6px 16px rgba(0,0,0,.04);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: center;
+      padding: 14px 20px;
+      border-bottom: 1px solid #f0f0f4;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .chart-header-text { flex: 1; min-width: 0; }
+
+    .chart-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1a1a2e;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chart-subtitle {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 2px;
+    }
+
+    .chart-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .open-community-btn {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 5px 12px;
+      background: none;
+      border: 1px solid #e8e8ee;
+      border-radius: 7px;
+      cursor: pointer;
+      color: #6b7280;
+      transition: all .15s;
+      visibility: hidden;
+    }
+
+    .open-community-btn.visible { visibility: visible; }
+
+    .open-community-btn:hover {
+      background: #eef0fd;
+      border-color: #4a6cf7;
+      color: #4a6cf7;
+    }
+
+    .chart-toggle {
+      display: flex;
+      background: #f3f4f6;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .chart-btn {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 5px 14px;
+      background: none;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      color: #6b7280;
+      transition: all .15s;
+    }
+
+    .chart-btn.active {
+      background: #fff;
+      color: #4a6cf7;
+      box-shadow: 0 1px 3px rgba(0,0,0,.09);
+    }
+
+    /* ─── Chart body ─── */
+    .chart-body {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+    }
+
+    .chart-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: #9ca3af;
+      padding: 20px;
+    }
+
+    .chart-placeholder svg {
+      width: 56px;
+      height: 56px;
+      opacity: .22;
+    }
+
+    .chart-placeholder p {
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    /* canvas fills the chart body */
+    #chart {
+      position: absolute;
+      inset: 0;
+      display: none;
+    }
+
+    /* ─── Tooltip ─── */
+    #tooltip {
+      position: fixed;
+      background: rgba(26,26,46,.88);
+      color: #fff;
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      pointer-events: none;
+      white-space: nowrap;
+      display: none;
+      z-index: 9999;
+      box-shadow: 0 2px 8px rgba(0,0,0,.2);
+    }
+
+    /* ─── Spinner ─── */
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid #f0f0f3;
+      border-top-color: #4a6cf7;
+      border-radius: 50%;
+      animation: spin .65s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- ─── Left Panel ─── -->
+    <div class="left-panel">
+      <div class="panel-header">
+        <div class="panel-title">Community Explorer</div>
+        <div class="panel-meta" id="stats">Loading…</div>
+      </div>
+      <div class="search-bar">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        <input type="text" id="search" placeholder="Filter communities…">
+      </div>
+      <div class="tree" id="tree">
+        <div class="tree-msg">Loading communities…</div>
+      </div>
+    </div>
+
+    <!-- ─── Right Panel ─── -->
+    <div class="right-panel">
+      <div class="chart-header">
+        <div class="chart-header-text">
+          <div class="chart-title" id="chart-title">Asset Distribution</div>
+          <div class="chart-subtitle" id="chart-subtitle">Select a community from the left panel</div>
+        </div>
+        <div class="chart-controls">
+          <button class="open-community-btn" id="open-btn">&#x2197; Open Community</button>
+          <div class="chart-toggle">
+            <button class="chart-btn active" data-type="bar">Bar</button>
+            <button class="chart-btn" data-type="pie">Pie</button>
+          </div>
+        </div>
+      </div>
+      <div class="chart-body" id="chart-body">
+        <div class="chart-placeholder" id="chart-placeholder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+            <rect x="3" y="3" width="18" height="18" rx="2.5"/>
+            <path d="M8 17V13M12 17V9M16 17V11"/>
+          </svg>
+          <p>Select a community to view<br>asset distribution by status</p>
+        </div>
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Floating tooltip -->
+  <div id="tooltip"></div>
+
+  <script>
+    'use strict';
+
+    /* ══════════════════════════════════════════════════════════
+       Config / globals
+    ══════════════════════════════════════════════════════════ */
+    const baseURL = `${location.protocol}//${location.host}`;
+    const api = path =>
+      fetch(`${baseURL}/rest/2.0${path}`, { credentials: 'include' })
+        .then(r => { if (!r.ok) throw new Error(`API ${r.status}`); return r.json(); });
+
+    const PALETTE = [
+      '#4a6cf7','#10b981','#f59e0b','#ef4444','#0ea5e9',
+      '#8b5cf6','#ec4899','#14b8a6','#f97316','#84cc16',
+      '#06b6d4','#a78bfa','#fb923c','#f43f5e','#6366f1',
+    ];
+
+    let chartType         = 'bar';
+    let selectedCommunity = null;
+    let statuses          = [];
+    let commMap           = {};
+    let countCache        = {};
+
+    // Chart state
+    let currentData   = null; // { labels, values, colors }
+    let hoverIndex    = -1;
+    let animProgress  = 0;
+    let animId        = null;
+
+    const canvas  = document.getElementById('chart');
+    const tooltip = document.getElementById('tooltip');
+
+    /* ══════════════════════════════════════════════════════════
+       Init
+    ══════════════════════════════════════════════════════════ */
+    async function init() {
+      try {
+        const [commData, statusData] = await Promise.all([
+          api('/communities?offset=0&limit=1000&excludeMeta=true&sortField=NAME&sortOrder=ASC'),
+          api('/statuses?offset=0&limit=200&sortField=NAME&sortOrder=ASC'),
+        ]);
+
+        statuses = statusData.results || [];
+        const communities = commData.results || [];
+
+        communities.forEach(c => { commMap[c.id] = { ...c, children: [] }; });
+
+        const roots = [];
+        communities.forEach(c => {
+          const pid = c.parent?.id;
+          (pid && commMap[pid])
+            ? commMap[pid].children.push(commMap[c.id])
+            : roots.push(commMap[c.id]);
+        });
+
+        const byName = (a, b) => a.name.localeCompare(b.name);
+        Object.values(commMap).forEach(c => c.children.sort(byName));
+        roots.sort(byName);
+
+        document.getElementById('stats').textContent =
+          `${communities.length} communities · ${statuses.length} statuses`;
+
+        renderTree(roots);
+        preloadTotals(Object.values(commMap));
+        setupSearch();
+        setupChartToggle();
+        setupCanvasEvents();
+        setupResize();
+
+      } catch (err) {
+        document.getElementById('tree').innerHTML =
+          `<div class="tree-msg">&#x26A0; ${esc(err.message)}</div>`;
+        document.getElementById('stats').textContent = 'Failed to load';
+      }
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       UI wiring
+    ══════════════════════════════════════════════════════════ */
+    function setupChartToggle() {
+      document.querySelectorAll('.chart-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.type === chartType) return;
+          chartType = btn.dataset.type;
+          document.querySelectorAll('.chart-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          if (currentData) startAnimation();
+        });
+      });
+    }
+
+    function setupSearch() {
+      document.getElementById('search').addEventListener('input', e => {
+        const q = e.target.value.toLowerCase().trim();
+        document.querySelectorAll('#tree .node').forEach(n => {
+          const match = !q || n.dataset.name.toLowerCase().includes(q);
+          n.style.display = match ? '' : 'none';
+          if (match && q) expandParents(n);
+        });
+      });
+    }
+
+    function setupResize() {
+      const ro = new ResizeObserver(() => { if (currentData) drawChart(animProgress); });
+      ro.observe(document.getElementById('chart-body'));
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       Tree
+    ══════════════════════════════════════════════════════════ */
+    function expandParents(el) {
+      let p = el.parentElement?.closest('.node');
+      while (p) { p.classList.add('open'); p = p.parentElement?.closest('.node'); }
+    }
+
+    function renderTree(roots) {
+      const tree = document.getElementById('tree');
+      tree.innerHTML = '';
+      if (!roots.length) {
+        tree.innerHTML = '<div class="tree-msg">No communities found</div>';
+        return;
+      }
+      roots.forEach(c => tree.appendChild(buildNode(c)));
+    }
+
+    function buildNode(community) {
+      const hasChildren = community.children.length > 0;
+
+      const node = document.createElement('div');
+      node.className = 'node';
+      node.dataset.name = community.name;
+      node.dataset.id   = community.id;
+
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `
+        <span class="chevron">${hasChildren ? '&#x25B8;' : ''}</span>
+        <span class="icon">C</span>
+        <span class="label">${esc(community.name)}</span>
+        <span class="count-badge" data-community-id="${community.id}">&#x2026;</span>
+        <button class="open-row-btn" title="Open in Collibra">&#x2197;</button>
+      `;
+
+      const childWrap = document.createElement('div');
+      childWrap.className = 'children';
+      community.children.forEach(c => childWrap.appendChild(buildNode(c)));
+
+      row.querySelector('.open-row-btn').addEventListener('click', e => {
+        e.stopPropagation();
+        window.open(`${baseURL}/community/${community.id}`, '_blank');
+      });
+
+      row.addEventListener('click', () => {
+        if (hasChildren) node.classList.toggle('open');
+        selectCommunity(community, node);
+      });
+
+      node.appendChild(row);
+      node.appendChild(childWrap);
+      return node;
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       Community selection
+    ══════════════════════════════════════════════════════════ */
+    function selectCommunity(community, node) {
+      document.querySelectorAll('#tree .node.selected').forEach(n => n.classList.remove('selected'));
+      node.classList.add('selected');
+      selectedCommunity = community;
+
+      document.getElementById('chart-title').textContent    = community.name;
+      document.getElementById('chart-subtitle').textContent = 'Asset distribution by status';
+
+      const openBtn = document.getElementById('open-btn');
+      openBtn.classList.add('visible');
+      openBtn.onclick = () =>
+        window.open(`${baseURL}/community/${community.id}`, '_blank');
+
+      loadAndRenderChart(community);
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       Data fetching
+    ══════════════════════════════════════════════════════════ */
+    async function fetchStatusCounts(communityId) {
+      if (countCache[communityId]?.statusCounts) return countCache[communityId].statusCounts;
+
+      const results = await Promise.all(
+        statuses.map(async s => {
+          try {
+            const d = await api(
+              `/assets?communityId=${communityId}&statusId=${s.id}&limit=0&countLimit=-1`
+            );
+            return { label: s.name, value: d.total || 0 };
+          } catch {
+            return { label: s.name, value: 0 };
+          }
+        })
+      );
+
+      const nonZero = results.filter(r => r.value > 0);
+      if (!countCache[communityId]) countCache[communityId] = {};
+      countCache[communityId].statusCounts = nonZero;
+      return nonZero;
+    }
+
+    async function loadAndRenderChart(community) {
+      const placeholder = document.getElementById('chart-placeholder');
+
+      // Loading spinner
+      canvas.style.display      = 'none';
+      placeholder.style.display = 'flex';
+      placeholder.innerHTML     = '<div class="spinner"></div>';
+      currentData = null;
+      hoverIndex  = -1;
+      hideTooltip();
+
+      let counts;
+      try {
+        counts = await fetchStatusCounts(community.id);
+      } catch {
+        if (selectedCommunity?.id === community.id)
+          placeholder.innerHTML = '<p>Error loading asset data</p>';
+        return;
+      }
+
+      if (selectedCommunity?.id !== community.id) return;
+
+      if (!counts.length) {
+        placeholder.innerHTML = '<p>No assets found in this community</p>';
+        return;
+      }
+
+      placeholder.style.display = 'none';
+      canvas.style.display      = 'block';
+
+      currentData = {
+        labels: counts.map(c => c.label),
+        values: counts.map(c => c.value),
+        colors: counts.map((_, i) => PALETTE[i % PALETTE.length]),
+      };
+
+      startAnimation();
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       Animation
+    ══════════════════════════════════════════════════════════ */
+    function startAnimation() {
+      if (animId) cancelAnimationFrame(animId);
+      animProgress = 0;
+      const start = performance.now();
+      const dur   = 420;
+
+      function step(now) {
+        animProgress = Math.min((now - start) / dur, 1);
+        const t = easeOut(animProgress);
+        drawChart(t);
+        if (animProgress < 1) animId = requestAnimationFrame(step);
+        else animId = null;
+      }
+      animId = requestAnimationFrame(step);
+    }
+
+    function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+
+    /* ══════════════════════════════════════════════════════════
+       Canvas rendering
+    ══════════════════════════════════════════════════════════ */
+    function sizeCanvas() {
+      const body = document.getElementById('chart-body');
+      const dpr  = window.devicePixelRatio || 1;
+      canvas.width  = body.clientWidth  * dpr;
+      canvas.height = body.clientHeight * dpr;
+      canvas.style.width  = body.clientWidth  + 'px';
+      canvas.style.height = body.clientHeight + 'px';
+      return { w: body.clientWidth, h: body.clientHeight, dpr };
+    }
+
+    function drawChart(t) {
+      if (!currentData) return;
+      const { w, h, dpr } = sizeCanvas();
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+      if (chartType === 'bar') drawBar(ctx, w, h, t);
+      else                     drawPie(ctx, w, h, t);
+    }
+
+    /* ── Bar chart ────────────────────────────────────────── */
+    function drawBar(ctx, W, H, t) {
+      const { labels, values, colors } = currentData;
+      const n      = labels.length;
+      const maxVal = Math.max(...values);
+      if (!maxVal) return;
+
+      const PAD_TOP    = 30;
+      const PAD_BOTTOM = 110;
+      const PAD_LEFT   = 62;
+      const PAD_RIGHT  = 20;
+      const chartH = H - PAD_TOP - PAD_BOTTOM;
+      const chartW = W - PAD_LEFT - PAD_RIGHT;
+
+      // Grid + Y axis labels
+      const ticks    = niceTicks(maxVal, 5);
+      const tickMax  = ticks[ticks.length - 1];
+      ctx.font       = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign  = 'right';
+      ctx.textBaseline = 'middle';
+
+      ticks.forEach(tick => {
+        const y = PAD_TOP + chartH - (tick / tickMax) * chartH;
+        ctx.strokeStyle = '#f0f0f4';
+        ctx.lineWidth   = 1;
+        ctx.beginPath();
+        ctx.moveTo(PAD_LEFT, y);
+        ctx.lineTo(PAD_LEFT + chartW, y);
+        ctx.stroke();
+        ctx.fillStyle = '#9ca3af';
+        ctx.fillText(fmtNum(tick), PAD_LEFT - 8, y);
+      });
+
+      // Baseline
+      ctx.strokeStyle = '#e5e7eb';
+      ctx.lineWidth   = 1;
+      ctx.beginPath();
+      ctx.moveTo(PAD_LEFT, PAD_TOP + chartH);
+      ctx.lineTo(PAD_LEFT + chartW, PAD_TOP + chartH);
+      ctx.stroke();
+
+      // Bars
+      const gap     = 0.25;
+      const slotW   = chartW / n;
+      const barW    = slotW * (1 - gap);
+
+      values.forEach((val, i) => {
+        const barH  = (val / tickMax) * chartH * t;
+        const x     = PAD_LEFT + slotW * i + (slotW - barW) / 2;
+        const y     = PAD_TOP + chartH - barH;
+        const r     = Math.min(5, barW / 3);
+
+        const isHover = hoverIndex === i;
+        ctx.fillStyle = isHover ? lighten(colors[i]) : colors[i] + 'cc';
+
+        // Rounded-top rectangle
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + barW - r, y);
+        ctx.quadraticCurveTo(x + barW, y, x + barW, y + r);
+        ctx.lineTo(x + barW, y + barH);
+        ctx.lineTo(x, y + barH);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Value label on top when hovered
+        if (isHover && t === 1) {
+          ctx.fillStyle    = '#1a1a2e';
+          ctx.font         = '11px -apple-system, sans-serif';
+          ctx.textAlign    = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(fmtNum(val), x + barW / 2, y - 4);
+        }
+
+        // X-axis label
+        ctx.fillStyle    = isHover ? '#4a6cf7' : '#9ca3af';
+        ctx.font         = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign    = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.save();
+        ctx.translate(x + barW / 2, PAD_TOP + chartH + 10);
+        ctx.rotate(-Math.PI / 4);
+        ctx.fillText(truncate(labels[i], 22), 0, 0);
+        ctx.restore();
+      });
+    }
+
+    /* ── Pie chart ────────────────────────────────────────── */
+    function drawPie(ctx, W, H, t) {
+      const { labels, values, colors } = currentData;
+      const total = values.reduce((s, v) => s + v, 0);
+      if (!total) return;
+
+      const LEGEND_W  = 160;
+      const cx        = (W - LEGEND_W) / 2;
+      const cy        = H / 2;
+      const radius    = Math.min(cx, H / 2) - 24;
+      const INNER_R   = radius * 0.42; // donut hole
+
+      let startAngle = -Math.PI / 2;
+
+      values.forEach((val, i) => {
+        const slice     = (val / total) * 2 * Math.PI * t;
+        const endAngle  = startAngle + slice;
+        const isHover   = hoverIndex === i;
+        const explode   = isHover ? 10 : 0;
+        const midAngle  = startAngle + slice / 2;
+        const ox        = Math.cos(midAngle) * explode;
+        const oy        = Math.sin(midAngle) * explode;
+
+        ctx.beginPath();
+        ctx.moveTo(cx + ox + Math.cos(startAngle) * INNER_R,
+                   cy + oy + Math.sin(startAngle) * INNER_R);
+        ctx.arc(cx + ox, cy + oy, radius, startAngle, endAngle);
+        ctx.arc(cx + ox, cy + oy, INNER_R, endAngle, startAngle, true);
+        ctx.closePath();
+
+        ctx.fillStyle = isHover ? lighten(colors[i]) : colors[i];
+        ctx.fill();
+
+        // Slice border
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth   = 2;
+        ctx.stroke();
+
+        startAngle = endAngle;
+      });
+
+      // Centre label
+      if (t === 1) {
+        ctx.textAlign    = 'center';
+        ctx.textBaseline = 'middle';
+        if (hoverIndex >= 0) {
+          ctx.fillStyle = '#1a1a2e';
+          ctx.font      = 'bold 16px -apple-system, sans-serif';
+          ctx.fillText(fmtNum(values[hoverIndex]), cx, cy - 8);
+          ctx.fillStyle = '#9ca3af';
+          ctx.font      = '10px -apple-system, sans-serif';
+          ctx.fillText(truncate(labels[hoverIndex], 18), cx, cy + 10);
+        } else {
+          ctx.fillStyle = '#9ca3af';
+          ctx.font      = '11px -apple-system, sans-serif';
+          ctx.fillText(fmtNum(total) + ' total', cx, cy);
+        }
+      }
+
+      // Legend
+      const legendX    = W - LEGEND_W + 8;
+      const itemH      = 22;
+      const legendTotalH = values.length * itemH;
+      const legendStartY = (H - legendTotalH) / 2;
+
+      values.forEach((val, i) => {
+        const y        = legendStartY + i * itemH;
+        const isHover  = hoverIndex === i;
+
+        ctx.fillStyle = colors[i];
+        ctx.beginPath();
+        ctx.roundRect(legendX, y + 4, 12, 12, 3);
+        ctx.fill();
+
+        ctx.fillStyle    = isHover ? '#4a6cf7' : '#1a1a2e';
+        ctx.font         = `${isHover ? '600 ' : ''}11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.textAlign    = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(truncate(labels[i], 16), legendX + 18, y + 4);
+
+        ctx.fillStyle = '#9ca3af';
+        ctx.font      = '10px -apple-system, sans-serif';
+        ctx.fillText(
+          fmtNum(val) + ' (' + ((val / total) * 100).toFixed(1) + '%)',
+          legendX + 18, y + 15
+        );
+      });
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       Canvas interaction
+    ══════════════════════════════════════════════════════════ */
+    function setupCanvasEvents() {
+      canvas.addEventListener('mousemove', e => {
+        if (!currentData || animProgress < 1) return;
+        const rect = canvas.getBoundingClientRect();
+        const mx   = e.clientX - rect.left;
+        const my   = e.clientY - rect.top;
+        const idx  = chartType === 'bar' ? hitTestBar(mx, my) : hitTestPie(mx, my);
+
+        if (idx !== hoverIndex) {
+          hoverIndex = idx;
+          drawChart(1);
+        }
+
+        if (idx >= 0) {
+          showTooltip(e.clientX, e.clientY, currentData.labels[idx], currentData.values[idx]);
+        } else {
+          hideTooltip();
+        }
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        hoverIndex = -1;
+        hideTooltip();
+        if (currentData) drawChart(1);
+      });
+    }
+
+    function hitTestBar(mx, my) {
+      const { values } = currentData;
+      const n       = values.length;
+      const maxVal  = Math.max(...values);
+      const tickMax = niceTicks(maxVal, 5).slice(-1)[0];
+
+      const body    = document.getElementById('chart-body');
+      const W       = body.clientWidth, H = body.clientHeight;
+      const PAD_TOP = 30, PAD_BOTTOM = 110, PAD_LEFT = 62, PAD_RIGHT = 20;
+      const chartH  = H - PAD_TOP - PAD_BOTTOM;
+      const chartW  = W - PAD_LEFT - PAD_RIGHT;
+      const slotW   = chartW / n;
+      const barW    = slotW * 0.75;
+
+      for (let i = 0; i < n; i++) {
+        const barH = (values[i] / tickMax) * chartH;
+        const x    = PAD_LEFT + slotW * i + (slotW - barW) / 2;
+        const y    = PAD_TOP  + chartH - barH;
+        if (mx >= x && mx <= x + barW && my >= y && my <= PAD_TOP + chartH) return i;
+      }
+      return -1;
+    }
+
+    function hitTestPie(mx, my) {
+      const { values } = currentData;
+      const total  = values.reduce((s, v) => s + v, 0);
+      const body   = document.getElementById('chart-body');
+      const W      = body.clientWidth, H = body.clientHeight;
+      const LEGEND_W = 160;
+      const cx = (W - LEGEND_W) / 2, cy = H / 2;
+      const radius = Math.min(cx, H / 2) - 24;
+      const INNER_R = radius * 0.42;
+
+      const dx   = mx - cx, dy = my - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < INNER_R || dist > radius) return -1;
+
+      let angle = Math.atan2(dy, dx);
+      if (angle < -Math.PI / 2) angle += 2 * Math.PI;
+
+      let start = -Math.PI / 2;
+      for (let i = 0; i < values.length; i++) {
+        const slice = (values[i] / total) * 2 * Math.PI;
+        if (angle >= start && angle < start + slice) return i;
+        start += slice;
+      }
+      return -1;
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       Tooltip
+    ══════════════════════════════════════════════════════════ */
+    function showTooltip(x, y, label, value) {
+      tooltip.textContent  = `${label}: ${fmtNum(value)}`;
+      tooltip.style.display = 'block';
+      tooltip.style.left   = (x + 14) + 'px';
+      tooltip.style.top    = (y - 8)  + 'px';
+    }
+
+    function hideTooltip() {
+      tooltip.style.display = 'none';
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       Preload total count badges
+    ══════════════════════════════════════════════════════════ */
+    function preloadTotals(communities) {
+      communities.forEach(async c => {
+        try {
+          const d = await api(`/assets?communityId=${c.id}&limit=0&countLimit=-1`);
+          if (!countCache[c.id]) countCache[c.id] = {};
+          countCache[c.id].total = d.total || 0;
+          document.querySelectorAll(`[data-community-id="${c.id}"]`).forEach(el => {
+            el.textContent = (d.total || 0).toLocaleString();
+          });
+        } catch { /* badge stays "…" */ }
+      });
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       Utilities
+    ══════════════════════════════════════════════════════════ */
+    function niceTicks(maxVal, count) {
+      const raw  = maxVal / count;
+      const mag  = Math.pow(10, Math.floor(Math.log10(raw)));
+      const norm = raw / mag;
+      const nice = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+      const step = nice * mag;
+      const ticks = [];
+      for (let i = 1; i <= count + 1; i++) {
+        const t = step * i;
+        ticks.push(t);
+        if (t >= maxVal * 1.05) break;
+      }
+      return ticks;
+    }
+
+    function fmtNum(n) { return Number(n).toLocaleString(); }
+
+    function truncate(str, max) {
+      return str.length > max ? str.slice(0, max - 1) + '…' : str;
+    }
+
+    function lighten(hex) {
+      // parse 6-char hex and lighten each channel
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      const lr = Math.min(255, r + 40);
+      const lg = Math.min(255, g + 40);
+      const lb = Math.min(255, b + 40);
+      return `rgb(${lr},${lg},${lb})`;
+    }
+
+    const esc = s => s.replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+    init();
+  </script>
+</body>
+</html>
