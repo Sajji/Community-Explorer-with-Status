@@ -18,7 +18,7 @@ This file must be deployed to the Collibra `/dgc/images` directory using the **C
 
 1. **Package the file** — Place `communityExplorer-offline.html` inside a backup archive that mirrors the Collibra images directory structure:
    ```
-   dgc/images/xdash/communityExplorer-offline.html
+   dgc/images/communityExplorer-offline.html
    ```
 
 2. **Open Collibra Console** — Navigate to your Collibra Console (typically `https://<host>/console`).
@@ -29,7 +29,7 @@ This file must be deployed to the Collibra `/dgc/images` directory using the **C
 
 5. **Verify** — After restore, the file should be accessible at:
    ```
-   https://<host>/dgc/images/xdash/communityExplorer-offline.html
+   https://<host>/dgc/images/communityExplorer-offline.html
    ```
 
 ### Notes
